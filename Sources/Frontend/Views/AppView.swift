@@ -10,8 +10,10 @@ struct AppView: View {
             p { "counting: \(count)" }
             button { "+1" }
                 .onClick { count += 1 }
-            div {
-                a(.href("/hello/database")) { "visit /hello/database" }
+            div(.class("min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6")) {
+                a(.href("/hello/database"), .class("px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 transition")) {
+                    "test database connection"
+                }
             }
         }
     }

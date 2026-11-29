@@ -3,10 +3,10 @@
 
 import ElementaryUI
 
-@MainActor
 @main
 struct Frontend {
     static func main() {
-        Application(AppView()).mount(in: "#app")
+        let app = Application(AppView())
+        app.mount(in: "#app")
     }
 }
