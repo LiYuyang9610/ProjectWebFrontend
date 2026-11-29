@@ -49,16 +49,9 @@ final class AudioElement: @unchecked Sendable {
     /// DOM listeners are removed once the consuming task is cancelled.
     func events() -> AsyncStream<Event> {
         guard let audio else { return AsyncStream { $0.finish() } }
-        let domEvents = audio.events(named: ["playing", "pause", "waiting", "ended", "error"])
-        return AsyncStream { continuation in
-            let task = Task {
-                for await (name, _) in domEvents {
-                    guard self.source != nil, let event = self.map(name) else { continue }
-                    continuation.yield(event)
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        return audio.events(named: ["playing", "pause", "waiting", "ended", "error"]) { name in
+            guard self.source != nil else { return nil }
+            return self.map(name)
         }
     }
 
