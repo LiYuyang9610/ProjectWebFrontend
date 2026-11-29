@@ -1,12 +1,14 @@
-// The Swift Programming Language
-// https://docs.swift.org/swift-book
-
 import ElementaryUI
+import JavaScriptEventLoop
 
 @main
 struct Frontend {
     static func main() {
-        let app = Application(AppView())
-        app.mount(in: "#app")
+        // Run Swift concurrency (async/await, Task, Task.sleep) on the browser event loop. Must happen first.
+        JavaScriptEventLoop.installGlobalExecutor()
+
+        let services = AppServices()
+        Application(AppView(router: services.router, radio: services.radio))
+            .mount(in: "#app")
     }
 }

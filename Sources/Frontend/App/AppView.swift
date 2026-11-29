@@ -1,0 +1,58 @@
+import ElementaryUI
+
+/// App shell: module tabs + routed content + footer + global player bar.
+///
+/// Module state (e.g. the radio player) is owned by `AppServices` and survives tab switches,
+/// so playback continues after leaving the radio page.
+@View
+struct AppView {
+    var router: Router
+    var radio: RadioStore
+
+    var body: some View {
+        div(.class("flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased")) {
+            AppHeader(router: router)
+
+            main(.class("flex-1")) {
+                switch router.current {
+                case .radio:
+                    RadioPage(store: radio)
+                case .notFound:
+                    NotFoundPage()
+                }
+            }
+
+            AppFooter()
+
+            if radio.currentStation != nil {
+                // Reserve space for the fixed bottom player bar
+                div(.class("h-24")) {}
+            }
+
+            NowPlayingBar(store: radio)
+        }
+        .task {
+            // App-wide long-running observers: tied to the root view's lifetime,
+            // running concurrently as child tasks of a single task group.
+            await withDiscardingTaskGroup { group in
+                group.addTask { [router] in await router.observeHashChanges() }
+                group.addTask { [player = radio.player] in await player.observeEvents() }
+            }
+        }
+    }
+}
+
+@View
+struct NotFoundPage {
+    var body: some View {
+        div(.class("mx-auto max-w-6xl px-4 py-24 sm:px-6")) {
+            EmptyState(icon: "🧭", title: "Page not found", message: "There is no module at this address. Use the tabs above to navigate.")
+        }
+    }
+}
+
+/// App-level service container, created once at startup.
+final class AppServices: @unchecked Sendable {
+    let router = Router()
+    let radio = RadioStore()
+}

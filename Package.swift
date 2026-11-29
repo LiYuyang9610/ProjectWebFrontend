@@ -16,6 +16,8 @@ let package = Package(
             name: "Frontend",
             dependencies: [
                 .product(name: "JavaScriptKit", package: "JavaScriptKit"),
+                // Swift concurrency executor backed by the browser event loop (async/await, Task, Task.sleep)
+                .product(name: "JavaScriptEventLoop", package: "JavaScriptKit"),
                 .product(name: "ElementaryUI", package: "elementary-ui"),
             ],
             swiftSettings: [
