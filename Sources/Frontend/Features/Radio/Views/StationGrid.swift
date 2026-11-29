@@ -26,7 +26,7 @@ struct StationCard {
             button(
                 .type(.button),
                 .title(station.name),
-                .class("flex w-full items-center gap-3 rounded-2xl bg-indigo-50 p-3 text-left shadow-sm ring-2 ring-indigo-500")
+                .class("flex w-full items-center gap-3 rounded-xl border border-brand-500 bg-brand-50 p-3 text-left shadow-lg shadow-brand-500/15 ring-1 ring-brand-500 dark:border-brand-400 dark:bg-brand-500/10 dark:shadow-brand-500/10 dark:ring-brand-400")
             ) {
                 StationCardContent(station: station, status: store.player.status)
             }
@@ -35,7 +35,7 @@ struct StationCard {
             button(
                 .type(.button),
                 .title("Play \(station.name)"),
-                .class("flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-indigo-300")
+                .class("group flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10 dark:border-white/10 dark:bg-ink-850 dark:hover:border-brand-400/50 dark:hover:bg-ink-800")
             ) {
                 StationCardContent(station: station, status: nil)
             }
@@ -58,12 +58,12 @@ struct StationCardContent {
             }
         }
         span(.class("block min-w-0 flex-1")) {
-            span(.class("block truncate text-sm font-semibold text-slate-900")) { station.name }
-            span(.class("mt-0.5 block truncate text-xs text-slate-500")) { station.metaLine }
+            span(.class("block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50")) { station.name }
+            span(.class("mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400")) { station.metaLine }
             if !station.displayTags.isEmpty {
                 span(.class("mt-1.5 flex gap-1 overflow-hidden")) {
                     for tag in station.displayTags {
-                        span(.class("truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500")) { tag }
+                        span(.class("truncate rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-white/5 dark:text-zinc-400")) { tag }
                     }
                 }
             }
@@ -77,17 +77,19 @@ struct PlaybackBadge {
     var status: AudioPlayer.Status
 
     var body: some View {
-        span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-indigo-600 text-[10px] text-white shadow ring-2 ring-white")) {
-            switch status {
-            case .playing:
+        switch status {
+        case .failed:
+            span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-rose-500 text-[11px] font-bold text-white shadow ring-2 ring-white dark:ring-ink-850")) { "!" }
+        case .playing:
+            span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white shadow ring-2 ring-white dark:ring-ink-850")) {
                 Equalizer()
-            case .connecting:
-                Spinner()
-            case .failed:
-                "!"
-            case .paused, .idle:
-                "❚❚"
             }
+        case .connecting:
+            span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-brand-600 text-white shadow ring-2 ring-white dark:bg-brand-500 dark:ring-ink-850")) {
+                Spinner()
+            }
+        case .paused, .idle:
+            span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-zinc-700 text-[9px] text-white shadow ring-2 ring-white dark:bg-zinc-500 dark:ring-ink-850")) { "❚❚" }
         }
     }
 }
@@ -111,7 +113,7 @@ struct StationArtwork {
     var sizeClass: String
 
     var body: some View {
-        span(.class("relative block overflow-hidden rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 ring-1 ring-slate-200"), .class(sizeClass)) {
+        span(.class("relative block overflow-hidden rounded-lg bg-gradient-to-br from-brand-100 to-fuchsia-100 ring-1 ring-zinc-200 dark:from-brand-500/20 dark:to-fuchsia-500/10 dark:ring-white/10"), .class(sizeClass)) {
             span(.class("absolute inset-0 flex items-center justify-center text-xl")) { "📻" }
             if station.hasArtwork {
                 span(

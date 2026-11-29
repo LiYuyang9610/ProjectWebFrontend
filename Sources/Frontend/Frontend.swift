@@ -8,7 +8,7 @@ struct Frontend {
         JavaScriptEventLoop.installGlobalExecutor()
 
         let services = AppServices()
-        Application(AppView(router: services.router, radio: services.radio))
+        Application(AppView(router: services.router, theme: services.theme, radio: services.radio))
             .mount(in: "#app")
     }
 }

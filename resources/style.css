@@ -1,17 +1,87 @@
 @import "tailwindcss";
 @source "../Sources";
 
+/* Class-based dark mode: `dark:` utilities apply when <html> has the `dark` class.
+   The class is set before first paint by the inline script in index.html (from the system preference)
+   and toggled at runtime by ThemeStore. Nothing is persisted. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens, inspired by Railway: deep purple-black surfaces in dark mode,
+   clean white surfaces in light mode, and a vivid, saturated purple accent. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+
+  /* Brand accent (vivid purple) */
+  --color-brand-50: #f6f0ff;
+  --color-brand-100: #ede1ff;
+  --color-brand-200: #dbc4ff;
+  --color-brand-300: #c29afd;
+  --color-brand-400: #a76cf7;
+  --color-brand-500: #8f45ee;
+  --color-brand-600: #7b2fdb;
+  --color-brand-700: #6623b8;
+
+  /* Dark surfaces (purple-tinted near-black) */
+  --color-ink-950: #0c0a13;
+  --color-ink-900: #13111c;
+  --color-ink-850: #191624;
+  --color-ink-800: #201c2e;
+  --color-ink-700: #2c273d;
+  --color-ink-600: #3d3653;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
-      "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    @apply bg-white font-sans text-zinc-900 antialiased dark:bg-ink-900 dark:text-zinc-100;
   }
+
+  ::selection {
+    @apply bg-brand-500/30;
+  }
+}
+
+/* Soft brand glow behind the page heading (Railway-style hero backdrop) */
+.hero-glow {
+  background:
+    radial-gradient(60% 120% at 15% 0%, rgb(143 69 238 / 0.16), transparent 70%),
+    radial-gradient(50% 100% at 90% 10%, rgb(236 72 153 / 0.1), transparent 70%);
+}
+
+.dark .hero-glow {
+  background:
+    radial-gradient(60% 120% at 15% 0%, rgb(143 69 238 / 0.32), transparent 70%),
+    radial-gradient(50% 100% at 90% 10%, rgb(236 72 153 / 0.16), transparent 70%);
+}
+
+/* Faint dotted grid texture used in the hero */
+.dot-grid {
+  background-image: radial-gradient(rgb(113 113 122 / 0.18) 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+.dark .dot-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+}
+
+/* Smooth color transition when toggling the theme */
+.theme-transition,
+.theme-transition * {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease !important;
 }
 
 /* Boot screen: hidden automatically once #app has content */
@@ -46,5 +116,10 @@
 @media (prefers-reduced-motion: reduce) {
   .eq-bar {
     animation: none;
+  }
+
+  .theme-transition,
+  .theme-transition * {
+    transition: none !important;
   }
 }

@@ -4,18 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ProjectWeb · a collection of feature modules (internet radio and more), built with Swift + ElementaryUI + WebAssembly" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#13111c" media="(prefers-color-scheme: dark)" />
   <title>ProjectWeb</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📻</text></svg>" />
   <link rel="stylesheet" href="/resources/style.css" />
+  <script>
+    // Apply the system color scheme before first paint to avoid a light/dark flash.
+    // Runtime toggling is handled by ThemeStore (Swift); nothing is persisted.
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.documentElement.classList.add("dark");
+    }
+  </script>
 </head>
 <body>
   <!-- Mount point of the Swift (Wasm) app, rendered by Sources/Frontend -->
   <div id="app"></div>
 
   <!-- Boot screen: shown while the wasm loads, hidden by CSS once the app mounts -->
-  <div id="boot-screen" class="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-500">
-    <span class="size-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></span>
+  <div id="boot-screen" class="flex min-h-screen flex-col items-center justify-center gap-4 bg-white text-zinc-500 dark:bg-ink-900 dark:text-zinc-400">
+    <span class="size-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600 dark:border-ink-700 dark:border-t-brand-400"></span>
     <p id="boot-message" class="text-sm">Loading…</p>
   </div>
 
@@ -33,7 +41,7 @@
       const message = document.getElementById("boot-message");
       if (message) {
         message.textContent = "Failed to load the page. Please refresh and try again.";
-        message.className = "text-sm text-red-600";
+        message.className = "text-sm text-red-600 dark:text-red-400";
       }
     }
   </script>

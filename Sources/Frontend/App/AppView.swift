@@ -7,11 +7,12 @@ import ElementaryUI
 @View
 struct AppView {
     var router: Router
+    var theme: ThemeStore
     var radio: RadioStore
 
     var body: some View {
-        div(.class("flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased")) {
-            AppHeader(router: router)
+        div(.class("flex min-h-screen flex-col bg-white text-zinc-900 dark:bg-ink-900 dark:text-zinc-100")) {
+            AppHeader(router: router, theme: theme)
 
             main(.class("flex-1")) {
                 switch router.current {
@@ -36,6 +37,7 @@ struct AppView {
             // running concurrently as child tasks of a single task group.
             await withDiscardingTaskGroup { group in
                 group.addTask { [router] in await router.observeHashChanges() }
+                group.addTask { [theme] in await theme.observeSystemScheme() }
                 group.addTask { [player = radio.player] in await player.observeEvents() }
             }
         }
@@ -54,5 +56,6 @@ struct NotFoundPage {
 /// App-level service container, created once at startup.
 final class AppServices: @unchecked Sendable {
     let router = Router()
+    let theme = ThemeStore()
     let radio = RadioStore()
 }

@@ -3,19 +3,29 @@ import ElementaryUI
 // Generic presentational components, independent of any feature.
 // Note: Tailwind collects class names by scanning the sources, so class names must be written
 // as complete string literals — never build them by concatenation.
+//
+// Palette (see resources/style.css): `brand-*` vivid purple accent, `ink-*` dark surfaces,
+// `zinc-*` neutrals. Every surface defines both a light and a `dark:` variant.
 
-/// Page title block.
+/// Full-width page hero with a soft brand glow and dotted texture (Railway-style).
 @View
-struct PageHeading {
+struct PageHero {
     var eyebrow: String
     var title: String
     var subtitle: String
 
     var body: some View {
-        div(.class("space-y-2")) {
-            p(.class("text-sm font-semibold uppercase tracking-wider text-indigo-600")) { eyebrow }
-            h1(.class("text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl")) { title }
-            p(.class("max-w-2xl text-base text-slate-500")) { subtitle }
+        section(.class("relative overflow-hidden border-b border-zinc-200/80 dark:border-white/10")) {
+            div(.class("hero-glow pointer-events-none absolute inset-0")) {}
+            div(.class("dot-grid pointer-events-none absolute inset-0")) {}
+            div(.class("relative mx-auto max-w-6xl space-y-4 px-4 pb-12 pt-14 sm:px-6 sm:pt-20")) {
+                span(.class("inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white/70 px-3 py-1 text-xs font-semibold text-brand-700 backdrop-blur dark:border-brand-400/30 dark:bg-brand-500/10 dark:text-brand-300")) {
+                    span(.class("size-1.5 rounded-full bg-brand-500 dark:bg-brand-400")) {}
+                    eyebrow
+                }
+                h1(.class("max-w-3xl text-4xl font-extrabold tracking-tight text-zinc-900 sm:text-5xl dark:text-white")) { title }
+                p(.class("max-w-2xl text-base leading-relaxed text-zinc-600 sm:text-lg dark:text-zinc-400")) { subtitle }
+            }
         }
     }
 }
@@ -27,11 +37,11 @@ struct ErrorBanner {
     var onRetry: () -> Void
 
     var body: some View {
-        div(.class("flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between")) {
+        div(.class("flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 sm:flex-row sm:items-center sm:justify-between dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300")) {
             p { message }
             button(
                 .type(.button),
-                .class("shrink-0 rounded-lg bg-white px-3 py-1.5 font-medium text-red-700 shadow-sm ring-1 ring-red-200 hover:bg-red-100")
+                .class("shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white shadow-sm transition hover:bg-rose-500")
             ) { "Retry" }
                 .onClick { onRetry() }
         }
@@ -46,10 +56,10 @@ struct EmptyState {
     var message: String
 
     var body: some View {
-        div(.class("flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center")) {
+        div(.class("flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 px-6 py-16 text-center dark:border-white/10 dark:bg-ink-850")) {
             span(.class("text-4xl")) { icon }
-            p(.class("mt-4 text-base font-semibold text-slate-800")) { title }
-            p(.class("mt-1 max-w-md text-sm text-slate-500")) { message }
+            p(.class("mt-4 text-base font-semibold text-zinc-800 dark:text-zinc-100")) { title }
+            p(.class("mt-1 max-w-md text-sm text-zinc-500 dark:text-zinc-400")) { message }
         }
     }
 }
@@ -62,11 +72,11 @@ struct SkeletonList {
     var body: some View {
         div(.class("grid gap-3 sm:grid-cols-2 lg:grid-cols-3")) {
             ForEach(0..<rows) { _ in
-                div(.class("flex animate-pulse items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200")) {
-                    div(.class("size-14 rounded-xl bg-slate-200")) {}
+                div(.class("flex animate-pulse items-center gap-4 rounded-xl border border-zinc-200 bg-white p-3 dark:border-white/10 dark:bg-ink-850")) {
+                    div(.class("size-14 rounded-lg bg-zinc-200 dark:bg-ink-700")) {}
                     div(.class("flex-1 space-y-2")) {
-                        div(.class("h-4 w-3/4 rounded bg-slate-200")) {}
-                        div(.class("h-3 w-1/2 rounded bg-slate-100")) {}
+                        div(.class("h-4 w-3/4 rounded bg-zinc-200 dark:bg-ink-700")) {}
+                        div(.class("h-3 w-1/2 rounded bg-zinc-100 dark:bg-ink-800")) {}
                     }
                 }
             }
