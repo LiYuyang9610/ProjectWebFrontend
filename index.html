@@ -1,16 +1,41 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ProjectWeb · a collection of feature modules (internet radio and more), built with Swift + ElementaryUI + WebAssembly" />
+  <meta name="theme-color" content="#4f46e5" />
   <title>ProjectWeb</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📻</text></svg>" />
   <link rel="stylesheet" href="/resources/style.css" />
 </head>
 <body>
+  <!-- Mount point of the Swift (Wasm) app, rendered by Sources/Frontend -->
   <div id="app"></div>
+
+  <!-- Boot screen: shown while the wasm loads, hidden by CSS once the app mounts -->
+  <div id="boot-screen" class="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-500">
+    <span class="size-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></span>
+    <p id="boot-message" class="text-sm">Loading…</p>
+  </div>
+
+  <noscript>
+    <p style="padding: 24px; text-align: center">This page requires JavaScript to run.</p>
+  </noscript>
+
   <script type="module">
     import { init } from "virtual:swift-wasm?js";
-    await init();
+
+    try {
+      await init();
+    } catch (error) {
+      console.error(error);
+      const message = document.getElementById("boot-message");
+      if (message) {
+        message.textContent = "Failed to load the page. Please refresh and try again.";
+        message.className = "text-sm text-red-600";
+      }
+    }
   </script>
 </body>
 </html>
