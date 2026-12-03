@@ -16,6 +16,31 @@ enum Browser {
         _ = window.scrollTo!(0, 0)
     }
 
+    /// Safari and every iOS browser (all run on WebKit): WebKit in the user agent without Chromium.
+    static var isWebKitOnly: Bool {
+        let userAgent = window.navigator.object?["userAgent"].string ?? ""
+        return userAgent.contains("AppleWebKit") && !userAgent.contains("Chrome") && !userAgent.contains("Chromium")
+    }
+
+    static var prefersReducedMotion: Bool {
+        matchMedia("(prefers-reduced-motion: reduce)")?["matches"].boolean == true
+    }
+
+    static func element(id: String) -> JSObject? {
+        window.document.object?.getElementById?(id).object
+    }
+
+    /// Suspends until the next `requestAnimationFrame` callback (paused by the browser in hidden tabs).
+    static func nextAnimationFrame() async {
+        await withCheckedContinuation { continuation in
+            let callback = JSOneshotClosure { _ in
+                continuation.resume()
+                return .undefined
+            }
+            _ = window.requestAnimationFrame!(callback)
+        }
+    }
+
     // MARK: - Root element (<html>) classes, used for theming
 
     private static var rootClassList: JSObject? {

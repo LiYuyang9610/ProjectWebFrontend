@@ -56,48 +56,6 @@ struct HTTPClient: Sendable {
         }
     }
 
-    /// Whether the browser may read `url` cross-origin (the server sends CORS headers) and it answers 2xx.
-    ///
-    /// Only waits for the response headers, then aborts the request, so endless bodies such as live
-    /// audio streams are not downloaded. Network / CORS errors and timeouts yield `false`;
-    /// cancellation is thrown as `CancellationError`.
-    func isCORSReadable(_ url: String) async throws -> Bool {
-        do {
-            return try await withTimeout(timeout) {
-                try await Self.probeHeaders(url)
-            }
-        } catch is TimeoutError {
-            return false
-        } catch is HTTPError {
-            return false
-        }
-    }
-
-    private static func probeHeaders(_ url: String) async throws -> Bool {
-        guard let controller = JSObject.global.AbortController.function?.new(),
-            let options = JSObject.global.Object.function?.new()
-        else {
-            throw HTTPError.network("fetch is not supported by this browser")
-        }
-        options["signal"] = controller["signal"]
-        options["mode"] = "cors"
-        options["credentials"] = "omit"
-        options["cache"] = "no-store"
-        let abortController = UncheckedSendable(controller)
-
-        return try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-
-            // `fetch` resolves once the headers arrive; a CORS failure rejects it instead.
-            let response = try await awaitPromise(JSObject.global.fetch!(url, options))
-            // Headers are all we need: stop the (possibly endless) body download.
-            _ = abortController.value.abort!()
-            return response.object?["ok"].boolean == true
-        } onCancel: {
-            _ = abortController.value.abort!()
-        }
-    }
-
     private static func fetch(_ url: String) async throws -> Data {
         guard let controller = JSObject.global.AbortController.function?.new(),
             let options = JSObject.global.Object.function?.new()

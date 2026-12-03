@@ -32,12 +32,22 @@ final class AudioElement: @unchecked Sendable {
         }
     }
 
-    private let audio: JSObject?
+    /// The underlying `HTMLAudioElement`, for routing it into Web Audio (see `SpectrumAnalyser`).
+    let audio: JSObject?
     private(set) var source: String?
+    /// True while `play(url:)` awaits the start of playback; start failures are reported by `play`
+    /// itself, so `error` events in that window are dropped (lets `AudioPlayer` fall back silently).
+    /// A counter, not a flag: a new `play` can start before the previous one has returned.
+    private var pendingStarts = 0
 
-    init() {
+    /// - Parameter crossOrigin: Loads streams in CORS mode (`crossorigin="anonymous"`), which Web Audio
+    ///   analysis requires. Streams without CORS headers then fail to load instead of playing.
+    init(crossOrigin: Bool = false) {
         audio = JSObject.global.Audio.function?.new()
         audio?["preload"] = "none"
+        if crossOrigin {
+            audio?["crossOrigin"] = "anonymous"
+        }
     }
 
     /// Whether the element is currently paused (filters stale pause events when switching sources).
@@ -51,6 +61,7 @@ final class AudioElement: @unchecked Sendable {
         guard let audio else { return AsyncStream { $0.finish() } }
         return audio.events(named: ["playing", "pause", "waiting", "ended", "error"]) { name in
             guard self.source != nil else { return nil }
+            if name == "error" && self.pendingStarts > 0 { return nil }
             return self.map(name)
         }
     }
@@ -62,6 +73,8 @@ final class AudioElement: @unchecked Sendable {
         audio["src"] = .string(url)
 
         guard let object = audio.play!().object, let promise = JSPromise(object) else { return }
+        pendingStarts += 1
+        defer { pendingStarts -= 1 }
         do {
             _ = try await promise.value()
         } catch {

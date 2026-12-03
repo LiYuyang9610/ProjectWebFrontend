@@ -13,6 +13,12 @@ struct NowPlayingBar {
                 div(.class("mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6")) {
                     StationArtwork(station: station, sizeClass: "size-12")
                     NowPlayingInfo(store: store, station: station)
+                    // Middle of the bar: live spectrum (CORS streams only; hidden on small screens)
+                    div(.class("hidden h-10 min-w-0 flex-1 sm:block")) {
+                        if store.player.hasSpectrum {
+                            SpectrumView(player: store.player)
+                        }
+                    }
                     PlayerControls(store: store)
                     VolumeControl(player: store.player)
                 }
@@ -27,7 +33,7 @@ struct NowPlayingInfo {
     var station: RadioStation
 
     var body: some View {
-        div(.class("min-w-0 flex-1")) {
+        div(.class("min-w-0 flex-1 sm:w-56 sm:flex-none lg:w-72")) {
             div(.class("flex items-center gap-2")) {
                 p(.class("truncate text-sm font-semibold text-zinc-900 dark:text-white")) { station.name }
                 if !station.homepage.isEmpty {

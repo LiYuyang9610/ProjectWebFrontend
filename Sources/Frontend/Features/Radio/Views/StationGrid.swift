@@ -28,7 +28,7 @@ struct StationCard {
                 .title(station.name),
                 .class("flex w-full items-center gap-3 rounded-xl border border-brand-500 bg-brand-50 p-3 text-left shadow-lg shadow-brand-500/15 ring-1 ring-brand-500 dark:border-brand-400 dark:bg-brand-500/10 dark:shadow-brand-500/10 dark:ring-brand-400")
             ) {
-                StationCardContent(station: station, status: store.player.status, supportsCORS: store.supportsCORS(station))
+                StationCardContent(station: station, status: store.player.status)
             }
             .onClick { store.select(station) }
         } else {
@@ -37,7 +37,7 @@ struct StationCard {
                 .title("Play \(station.name)"),
                 .class("group flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10 dark:border-white/10 dark:bg-ink-850 dark:hover:border-brand-400/50 dark:hover:bg-ink-800")
             ) {
-                StationCardContent(station: station, status: nil, supportsCORS: store.supportsCORS(station))
+                StationCardContent(station: station, status: nil)
             }
             .onClick { store.select(station) }
         }
@@ -49,15 +49,10 @@ struct StationCardContent {
     var station: RadioStation
     /// Only set for the current station
     var status: AudioPlayer.Status?
-    /// Whether the stream supports CORS (checked in the background)
-    var supportsCORS: Bool
 
     var body: some View {
         span(.class("relative shrink-0")) {
             StationArtwork(station: station, sizeClass: "size-14")
-            if supportsCORS {
-                CORSBadge()
-            }
             if let status {
                 PlaybackBadge(status: status)
             }
@@ -76,17 +71,6 @@ struct StationCardContent {
     }
 }
 
-/// Green check on the artwork's top-right corner: the stream supports CORS.
-@View
-struct CORSBadge {
-    var body: some View {
-        span(
-            .title("Stream supports CORS"),
-            .class("absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-bold leading-none text-white shadow ring-2 ring-white dark:ring-ink-850")
-        ) { "✓" }
-    }
-}
-
 /// Playback status badge on the artwork.
 @View
 struct PlaybackBadge {
@@ -97,27 +81,14 @@ struct PlaybackBadge {
         case .failed:
             span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-rose-500 text-[11px] font-bold text-white shadow ring-2 ring-white dark:ring-ink-850")) { "!" }
         case .playing:
-            span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white shadow ring-2 ring-white dark:ring-ink-850")) {
-                Equalizer()
-            }
+            // Play symbol; nudged right so the triangle looks optically centered
+            span(.title("Playing"), .class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 pl-[2px] text-[10px] text-white shadow ring-2 ring-white dark:ring-ink-850")) { "▶" }
         case .connecting:
             span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-brand-600 text-white shadow ring-2 ring-white dark:bg-brand-500 dark:ring-ink-850")) {
                 Spinner()
             }
         case .paused, .idle:
             span(.class("absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-zinc-700 text-[9px] text-white shadow ring-2 ring-white dark:bg-zinc-500 dark:ring-ink-850")) { "❚❚" }
-        }
-    }
-}
-
-/// Animated equalizer bars shown while playing (animation defined in resources/style.css).
-@View
-struct Equalizer {
-    var body: some View {
-        span(.class("flex h-3 items-end gap-[2px]")) {
-            span(.class("eq-bar h-full w-[2px] rounded-sm bg-white")) {}
-            span(.class("eq-bar eq-bar-2 h-full w-[2px] rounded-sm bg-white")) {}
-            span(.class("eq-bar eq-bar-3 h-full w-[2px] rounded-sm bg-white")) {}
         }
     }
 }
