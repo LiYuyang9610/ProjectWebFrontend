@@ -28,7 +28,7 @@ struct StationCard {
                 .title(station.name),
                 .class("flex w-full items-center gap-3 rounded-xl border border-brand-500 bg-brand-50 p-3 text-left shadow-lg shadow-brand-500/15 ring-1 ring-brand-500 dark:border-brand-400 dark:bg-brand-500/10 dark:shadow-brand-500/10 dark:ring-brand-400")
             ) {
-                StationCardContent(station: station, status: store.player.status)
+                StationCardContent(station: station, status: store.player.status, supportsCORS: store.supportsCORS(station))
             }
             .onClick { store.select(station) }
         } else {
@@ -37,7 +37,7 @@ struct StationCard {
                 .title("Play \(station.name)"),
                 .class("group flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10 dark:border-white/10 dark:bg-ink-850 dark:hover:border-brand-400/50 dark:hover:bg-ink-800")
             ) {
-                StationCardContent(station: station, status: nil)
+                StationCardContent(station: station, status: nil, supportsCORS: store.supportsCORS(station))
             }
             .onClick { store.select(station) }
         }
@@ -49,10 +49,15 @@ struct StationCardContent {
     var station: RadioStation
     /// Only set for the current station
     var status: AudioPlayer.Status?
+    /// Whether the stream supports CORS (checked in the background)
+    var supportsCORS: Bool
 
     var body: some View {
         span(.class("relative shrink-0")) {
             StationArtwork(station: station, sizeClass: "size-14")
+            if supportsCORS {
+                CORSBadge()
+            }
             if let status {
                 PlaybackBadge(status: status)
             }
@@ -68,6 +73,17 @@ struct StationCardContent {
                 }
             }
         }
+    }
+}
+
+/// Green check on the artwork's top-right corner: the stream supports CORS.
+@View
+struct CORSBadge {
+    var body: some View {
+        span(
+            .title("Stream supports CORS"),
+            .class("absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-bold leading-none text-white shadow ring-2 ring-white dark:ring-ink-850")
+        ) { "✓" }
     }
 }
 

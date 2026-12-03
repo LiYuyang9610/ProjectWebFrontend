@@ -23,9 +23,19 @@ final class RadioStore: @unchecked Sendable {
     private(set) var currentStation: RadioStation? = nil
     let player = AudioPlayer()
 
+    // MARK: - Stream CORS
+
+    /// Whether each station's stream supports CORS, keyed by station ID; unchecked stations are absent.
+    private(set) var corsSupport: [String: Bool] = [:]
+
     // MARK: - Dependencies & tasks
 
     private let api = RadioBrowserAPI()
+    /// Probes stream CORS support; short timeout since it is only a hint
+    private let streamProbe = HTTPClient(timeout: .seconds(8))
+    private static let maxConcurrentProbes = 4
+    /// CORS probing: a new station list cancels the previous run (unchecked stations are picked up again)
+    private let corsProbeTask = LatestTask()
     /// Search / load more: a new operation cancels the previous one
     private let searchTask = LatestTask()
     /// Playback: switching stations cancels the previous play request
@@ -106,12 +116,53 @@ final class RadioStore: @unchecked Sendable {
             }
             canLoadMore = page.count >= RadioBrowserAPI.pageSize
             hasLoaded = true
+            startCORSProbes()
         case .failure(let error as HTTPError):
             errorMessage = error.message
         case .failure(is CancellationError):
             break
         case .failure:
             errorMessage = "Failed to load stations. Please try again later."
+        }
+    }
+
+    // MARK: - Stream CORS
+
+    func supportsCORS(_ station: RadioStation) -> Bool {
+        corsSupport[station.id] == true
+    }
+
+    /// Checks every listed station that has no result yet, a few at a time.
+    private func startCORSProbes() {
+        let pending = stations.filter { corsSupport[$0.id] == nil }
+        guard !pending.isEmpty else { return }
+        corsProbeTask.run { await self.probeCORS(pending) }
+    }
+
+    private func probeCORS(_ pending: [RadioStation]) async {
+        await withTaskGroup(of: (id: String, supportsCORS: Bool?).self) { group in
+            var remaining = pending.makeIterator()
+            for _ in 0..<Self.maxConcurrentProbes {
+                guard let station = remaining.next() else { break }
+                _ = group.addTaskUnlessCancelled { await self.probeStream(station) }
+            }
+            while let outcome = await group.next() {
+                if let supportsCORS = outcome.supportsCORS {
+                    corsSupport[outcome.id] = supportsCORS
+                }
+                if let station = remaining.next() {
+                    _ = group.addTaskUnlessCancelled { await self.probeStream(station) }
+                }
+            }
+        }
+    }
+
+    /// `nil` when cancelled, so the station is checked again next time.
+    private func probeStream(_ station: RadioStation) async -> (id: String, supportsCORS: Bool?) {
+        do {
+            return (station.id, try await streamProbe.isCORSReadable(station.streamURL))
+        } catch {
+            return (station.id, nil)
         }
     }
 
@@ -157,9 +208,6 @@ final class RadioStore: @unchecked Sendable {
     /// Extra hint shown when playback fails.
     var playbackHint: String? {
         guard let station = currentStation, player.errorMessage != nil else { return nil }
-        if Browser.isSecurePage && station.isInsecureStream {
-            return "This station only provides an http:// stream, which the browser may block on HTTPS pages"
-        }
         if station.isHLS {
             return "This station uses HLS, which some browsers cannot play directly"
         }

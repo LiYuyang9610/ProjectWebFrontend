@@ -55,9 +55,10 @@ struct RadioStation: Decodable, Identifiable, Equatable, Sendable {
         tags = Self.parseTags(string(.tags))
     }
 
-    /// Whether the station can be played.
+    /// Whether the station can be played. Only https:// streams count: on an HTTPS page the browser
+    /// blocks (or fails to auto-upgrade) http:// media as mixed content.
     var isPlayable: Bool {
-        !id.isEmpty && !streamURL.isEmpty
+        !id.isEmpty && streamURL.hasPrefix("https://")
     }
 
     // MARK: - Display
@@ -78,11 +79,6 @@ struct RadioStation: Decodable, Identifiable, Equatable, Sendable {
 
     var hasArtwork: Bool {
         faviconURL.hasPrefix("https://") || faviconURL.hasPrefix("http://")
-    }
-
-    /// Plain http:// streams may be blocked on HTTPS pages.
-    var isInsecureStream: Bool {
-        streamURL.hasPrefix("http://")
     }
 
     private static func parseTags(_ raw: String) -> [String] {

@@ -12,11 +12,6 @@ enum Browser {
         window.location.object?["hash"] = .string(hash)
     }
 
-    /// Whether the page is served over HTTPS (http:// audio streams may be blocked as mixed content).
-    static var isSecurePage: Bool {
-        window.location.object?["protocol"].string == "https:"
-    }
-
     static func scrollToTop() {
         _ = window.scrollTo!(0, 0)
     }
