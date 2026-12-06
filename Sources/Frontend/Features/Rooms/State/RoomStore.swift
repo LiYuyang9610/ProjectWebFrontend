@@ -1,6 +1,6 @@
 import Reactivity
 
-/// State of the shared-room module. For now it only runs backend diagnostics.
+/// State of the shared-room module. For now it only runs backend diagnostics (dev mode only).
 ///
 /// `@unchecked Sendable`: wasm in the browser is single-threaded and every task runs on JavaScriptEventLoop.
 @Reactive
@@ -21,7 +21,7 @@ final class RoomStore: @unchecked Sendable {
         var requestLine: String {
             switch self {
             case .ping: return "GET \(RoomAPI.basePath)/ping"
-            case .database: return "GET \(RoomAPI.basePath)/dev/db-check"
+            case .database: return "GET \(RoomAPI.basePath)/db/db-check"
             }
         }
 
@@ -50,6 +50,11 @@ final class RoomStore: @unchecked Sendable {
         /// No response at all (network error, timeout…)
         case failed(message: String, durationMs: Int)
     }
+
+    /// Dev mode: the page URL has `?dev` in its query (before the hash), e.g. `https://host/?dev#/rooms`.
+    /// Read once at startup; changing the query reloads the page anyway. Tab links only change the
+    /// hash, so the flag stays on while navigating.
+    let isDevMode = Browser.hasQueryParameter("dev")
 
     /// Checks never run yet are absent (idle).
     private(set) var checkStates: [DiagnosticCheck: CheckState] = [:]

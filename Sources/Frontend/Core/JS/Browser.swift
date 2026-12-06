@@ -26,6 +26,14 @@ enum Browser {
         matchMedia("(prefers-reduced-motion: reduce)")?["matches"].boolean == true
     }
 
+    /// Whether the page URL's query string (the part before the hash) has `name`, e.g. `?dev` or `?dev=1`.
+    static func hasQueryParameter(_ name: String) -> Bool {
+        guard let search = window.location.object?["search"].string,
+            let paramsClass = JSObject.global.URLSearchParams.function
+        else { return false }
+        return paramsClass.new(search).has?(name).boolean ?? false
+    }
+
     /// High-resolution timestamp in milliseconds (`performance.now()`), for measuring durations.
     static func now() -> Double {
         window.performance.object?.now?().number ?? 0

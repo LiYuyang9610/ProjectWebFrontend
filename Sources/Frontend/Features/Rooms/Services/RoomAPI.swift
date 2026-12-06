@@ -12,8 +12,8 @@ struct RoomAPI: Sendable {
         try await http.getResponse(Self.basePath + "/ping")
     }
 
-    /// Dev-only check that the backend can reach its database. Returns the response whatever its status code.
+    /// Checks that the backend can reach its database. Returns the response whatever its status code.
     func checkDatabase() async throws -> HTTPResponse {
-        try await http.getResponse(Self.basePath + "/dev/db-check")
+        try await http.getResponse(Self.basePath + "/db/db-check")
     }
 }
