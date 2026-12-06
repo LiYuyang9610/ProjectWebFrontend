@@ -22,7 +22,7 @@ struct FeatureModule: Equatable, Sendable {
 
     static let all: [FeatureModule] = [
         FeatureModule(id: "radio", icon: "📻", title: "Radio", status: .available(.radio)),
-        FeatureModule(id: "placeholder-1", icon: "🧩", title: "Module 2", status: .planned),
+        FeatureModule(id: "rooms", icon: "🎧", title: "Rooms", status: .available(.rooms)),
         FeatureModule(id: "placeholder-2", icon: "🧩", title: "Module 3", status: .planned),
     ]
 }

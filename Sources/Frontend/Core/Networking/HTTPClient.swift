@@ -27,6 +27,17 @@ enum HTTPError: Error, Equatable {
     }
 }
 
+/// A response of any status code, with the body as text.
+struct HTTPResponse: Equatable, Sendable {
+    let status: Int
+    let statusText: String
+    let body: String
+
+    var isSuccess: Bool {
+        (200..<300).contains(status)
+    }
+}
+
 /// An async/await HTTP client built on the browser's `fetch`.
 ///
 /// - Cancelling the task aborts the underlying request via `AbortController`.
@@ -45,8 +56,18 @@ struct HTTPClient: Sendable {
         }
     }
 
-    /// GET and return the raw response body.
+    /// GET and return the raw response body; non-2xx responses throw `HTTPError.status`.
     func getData(_ url: String) async throws -> Data {
+        let response = try await getResponse(url)
+        guard response.isSuccess else {
+            throw HTTPError.status(response.status)
+        }
+        return Data(response.body.utf8)
+    }
+
+    /// GET and return the response whatever its status code (e.g. for diagnostics).
+    /// Throws only when no response arrives: network / CORS errors, timeout, cancellation.
+    func getResponse(_ url: String) async throws -> HTTPResponse {
         do {
             return try await withTimeout(timeout) {
                 try await Self.fetch(url)
@@ -56,7 +77,7 @@ struct HTTPClient: Sendable {
         }
     }
 
-    private static func fetch(_ url: String) async throws -> Data {
+    private static func fetch(_ url: String) async throws -> HTTPResponse {
         guard let controller = JSObject.global.AbortController.function?.new(),
             let options = JSObject.global.Object.function?.new()
         else {
@@ -72,12 +93,12 @@ struct HTTPClient: Sendable {
             guard let responseObject = response.object else {
                 throw HTTPError.network("invalid response")
             }
-            guard responseObject["ok"].boolean == true else {
-                throw HTTPError.status(Int(responseObject["status"].number ?? 0))
-            }
-
             let body = try await awaitPromise(responseObject.text!())
-            return Data((body.string ?? "").utf8)
+            return HTTPResponse(
+                status: Int(responseObject["status"].number ?? 0),
+                statusText: responseObject["statusText"].string ?? "",
+                body: body.string ?? ""
+            )
         } onCancel: {
             _ = abortController.value.abort!()
         }

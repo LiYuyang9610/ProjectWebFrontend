@@ -9,6 +9,7 @@ struct AppView {
     var router: Router
     var theme: ThemeStore
     var radio: RadioStore
+    var rooms: RoomStore
 
     var body: some View {
         div(.class("flex min-h-screen flex-col bg-white text-zinc-900 dark:bg-ink-900 dark:text-zinc-100")) {
@@ -18,6 +19,8 @@ struct AppView {
                 switch router.current {
                 case .radio:
                     RadioPage(store: radio)
+                case .rooms:
+                    RoomsPage(store: rooms)
                 case .notFound:
                     NotFoundPage()
                 }
@@ -58,4 +61,5 @@ final class AppServices: @unchecked Sendable {
     let router = Router()
     let theme = ThemeStore()
     let radio = RadioStore()
+    let rooms = RoomStore()
 }

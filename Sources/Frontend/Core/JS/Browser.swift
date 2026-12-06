@@ -26,6 +26,19 @@ enum Browser {
         matchMedia("(prefers-reduced-motion: reduce)")?["matches"].boolean == true
     }
 
+    /// High-resolution timestamp in milliseconds (`performance.now()`), for measuring durations.
+    static func now() -> Double {
+        window.performance.object?.now?().number ?? 0
+    }
+
+    /// `text` re-indented with 2 spaces if it is JSON, otherwise nil.
+    static func prettyJSON(_ text: String) -> String? {
+        guard !text.isEmpty, let json = window.JSON.object,
+            let parsed = try? json.throwing.parse!(text)
+        else { return nil }
+        return json.stringify?(parsed, JSValue.null, 2).string
+    }
+
     static func element(id: String) -> JSObject? {
         window.document.object?.getElementById?(id).object
     }
