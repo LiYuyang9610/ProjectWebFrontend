@@ -14,25 +14,28 @@ struct RoomsPage {
             )
 
             div(.class("mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6")) {
-                PingPanel(store: store)
+                for check in RoomStore.DiagnosticCheck.allCases {
+                    CheckPanel(store: store, check: check)
+                }
             }
         }
     }
 }
 
-/// Sends `GET /api/room/ping` and shows the response.
+/// Sends one diagnostic request (e.g. `GET /api/room/ping`) and shows the response.
 @View
-struct PingPanel {
+struct CheckPanel {
     var store: RoomStore
+    var check: RoomStore.DiagnosticCheck
 
     var body: some View {
         section(.class("space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-ink-850")) {
             div(.class("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between")) {
                 div(.class("space-y-1")) {
-                    h2(.class("text-base font-semibold text-zinc-900 dark:text-white")) { "Backend connectivity" }
+                    h2(.class("text-base font-semibold text-zinc-900 dark:text-white")) { check.title }
                     p(.class("text-sm text-zinc-500 dark:text-zinc-400")) {
                         "Sends "
-                        code(.class("rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 dark:bg-white/5 dark:text-zinc-300")) { "GET /api/room/ping" }
+                        code(.class("rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 dark:bg-white/5 dark:text-zinc-300")) { check.requestLine }
                         " and shows the response."
                     }
                 }
@@ -40,25 +43,25 @@ struct PingPanel {
                     .type(.button),
                     .class("inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-gradient-to-br from-brand-500 to-fuchsia-500 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-brand-500/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60")
                 ) {
-                    if store.isPinging {
+                    if store.isRunning(check) {
                         Spinner()
-                        "Pinging…"
+                        "Running…"
                     } else {
-                        "Ping"
+                        check.buttonLabel
                     }
                 }
-                .attributes(.disabled, when: store.isPinging)
-                .onClick { store.sendPing() }
+                .attributes(.disabled, when: store.isRunning(check))
+                .onClick { store.run(check) }
             }
 
-            PingResultView(state: store.ping)
+            CheckResultView(state: store.state(of: check))
         }
     }
 }
 
 @View
-struct PingResultView {
-    var state: RoomStore.PingState
+struct CheckResultView {
+    var state: RoomStore.CheckState
 
     var body: some View {
         switch state {

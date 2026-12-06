@@ -1,12 +1,40 @@
 import Reactivity
 
-/// State of the shared-room module. For now it only checks connectivity to the room backend.
+/// State of the shared-room module. For now it only runs backend diagnostics.
 ///
 /// `@unchecked Sendable`: wasm in the browser is single-threaded and every task runs on JavaScriptEventLoop.
 @Reactive
 final class RoomStore: @unchecked Sendable {
-    /// A ping that got a response (any status code).
-    struct PingResult: Equatable, Sendable {
+    /// Backend endpoints that can be tested from the page.
+    enum DiagnosticCheck: CaseIterable, Hashable, Sendable {
+        case ping
+        case database
+
+        var title: String {
+            switch self {
+            case .ping: return "Backend connectivity"
+            case .database: return "Database connection"
+            }
+        }
+
+        /// Shown in the panel, e.g. "GET /api/room/ping"
+        var requestLine: String {
+            switch self {
+            case .ping: return "GET \(RoomAPI.basePath)/ping"
+            case .database: return "GET \(RoomAPI.basePath)/dev/db-check"
+            }
+        }
+
+        var buttonLabel: String {
+            switch self {
+            case .ping: return "Ping"
+            case .database: return "Check"
+            }
+        }
+    }
+
+    /// A check that got a response (any status code).
+    struct CheckResult: Equatable, Sendable {
         let status: Int
         let statusText: String
         /// Pretty-printed when the body is JSON, otherwise the raw text
@@ -15,37 +43,42 @@ final class RoomStore: @unchecked Sendable {
         let durationMs: Int
     }
 
-    enum PingState: Equatable, Sendable {
+    enum CheckState: Equatable, Sendable {
         case idle
         case loading
-        case responded(PingResult)
+        case responded(CheckResult)
         /// No response at all (network error, timeout…)
         case failed(message: String, durationMs: Int)
     }
 
-    private(set) var ping: PingState = .idle
+    /// Checks never run yet are absent (idle).
+    private(set) var checkStates: [DiagnosticCheck: CheckState] = [:]
 
     private let api = RoomAPI()
-    /// A new ping cancels the one still in flight
-    private let pingTask = LatestTask()
+    /// One task per check: re-running a check cancels its request still in flight, others are unaffected
+    private let checkTasks = Dictionary(uniqueKeysWithValues: DiagnosticCheck.allCases.map { ($0, LatestTask()) })
 
-    var isPinging: Bool {
-        ping == .loading
+    func state(of check: DiagnosticCheck) -> CheckState {
+        checkStates[check] ?? .idle
     }
 
-    func sendPing() {
-        ping = .loading
-        pingTask.run { await self.performPing() }
+    func isRunning(_ check: DiagnosticCheck) -> Bool {
+        state(of: check) == .loading
     }
 
-    private func performPing() async {
+    func run(_ check: DiagnosticCheck) {
+        checkStates[check] = .loading
+        checkTasks[check]?.run { await self.perform(check) }
+    }
+
+    private func perform(_ check: DiagnosticCheck) async {
         let start = Browser.now()
         func elapsed() -> Int { Int((Browser.now() - start).rounded()) }
 
         do {
-            let response = try await api.ping()
-            ping = .responded(
-                PingResult(
+            let response = try await request(for: check)
+            checkStates[check] = .responded(
+                CheckResult(
                     status: response.status,
                     statusText: response.statusText,
                     body: Browser.prettyJSON(response.body) ?? response.body,
@@ -54,11 +87,18 @@ final class RoomStore: @unchecked Sendable {
                 )
             )
         } catch is CancellationError {
-            // Superseded by a newer ping, which owns the state
+            // Superseded by a newer run of the same check, which owns its state
         } catch let error as HTTPError {
-            ping = .failed(message: error.message, durationMs: elapsed())
+            checkStates[check] = .failed(message: error.message, durationMs: elapsed())
         } catch {
-            ping = .failed(message: "Request failed", durationMs: elapsed())
+            checkStates[check] = .failed(message: "Request failed", durationMs: elapsed())
+        }
+    }
+
+    private func request(for check: DiagnosticCheck) async throws -> HTTPResponse {
+        switch check {
+        case .ping: return try await api.ping()
+        case .database: return try await api.checkDatabase()
         }
     }
 }
