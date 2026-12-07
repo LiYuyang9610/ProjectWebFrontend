@@ -34,6 +34,27 @@ enum Browser {
         return paramsClass.new(search).has?(name).boolean ?? false
     }
 
+    /// Absolute WebSocket URL for a same-origin `path`: `wss://` on HTTPS pages, `ws://` otherwise.
+    static func webSocketURL(path: String) -> String {
+        let location = window.location.object
+        let scheme = location?["protocol"].string == "https:" ? "wss://" : "ws://"
+        return scheme + (location?["host"].string ?? "") + path
+    }
+
+    /// Local time of day, e.g. "14:03:27.512" (for log lines).
+    static func timeOfDay() -> String {
+        guard let date = JSObject.global.Date.function?.new() else { return "" }
+        func padded(_ value: JSValue, width: Int) -> String {
+            let digits = String(Int(value.number ?? 0))
+            return String(repeating: "0", count: max(0, width - digits.count)) + digits
+        }
+        let hours = padded(date.getHours!(), width: 2)
+        let minutes = padded(date.getMinutes!(), width: 2)
+        let seconds = padded(date.getSeconds!(), width: 2)
+        let milliseconds = padded(date.getMilliseconds!(), width: 3)
+        return "\(hours):\(minutes):\(seconds).\(milliseconds)"
+    }
+
     /// High-resolution timestamp in milliseconds (`performance.now()`), for measuring durations.
     static func now() -> Double {
         window.performance.object?.now?().number ?? 0

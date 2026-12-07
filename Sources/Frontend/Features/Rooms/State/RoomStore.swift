@@ -56,6 +56,9 @@ final class RoomStore: @unchecked Sendable {
     /// hash, so the flag stays on while navigating.
     let isDevMode = Browser.hasQueryParameter("dev")
 
+    /// WebSocket echo test (dev mode)
+    let socketTest = EchoSocketTester()
+
     /// Checks never run yet are absent (idle).
     private(set) var checkStates: [DiagnosticCheck: CheckState] = [:]
 

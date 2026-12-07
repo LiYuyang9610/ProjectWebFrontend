@@ -18,6 +18,7 @@ struct RoomsPage {
                     for check in RoomStore.DiagnosticCheck.allCases {
                         CheckPanel(store: store, check: check)
                     }
+                    EchoSocketPanel(tester: store.socketTest)
                 } else {
                     RoomsPlaceholder()
                 }
