@@ -27,4 +27,17 @@ struct RoomAPI: Sendable {
     func checkDatabase() async throws -> HTTPResponse {
         try await http.getResponse(Self.basePath + "/db/db-check")
     }
+
+    /// e.g. "/api/room/ice-servers?uuid=…"
+    static func iceServersPath(sessionID: String) -> String {
+        var query = QueryItems()
+        query.add("uuid", sessionID)
+        return basePath + "/ice-servers?" + query.encoded
+    }
+
+    /// STUN / TURN servers (with short-lived TURN credentials) for the WebRTC session `sessionID`.
+    /// Returns the response whatever its status code.
+    func iceServers(sessionID: String) async throws -> HTTPResponse {
+        try await http.getResponse(Self.iceServersPath(sessionID: sessionID))
+    }
 }

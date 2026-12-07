@@ -15,10 +15,11 @@ struct RoomsPage {
 
             div(.class("mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6")) {
                 if store.isDevMode {
-                    for check in RoomStore.DiagnosticCheck.allCases {
-                        CheckPanel(store: store, check: check)
-                    }
+                    // Order follows when each test was added
+                    CheckPanel(store: store, check: .ping)
+                    CheckPanel(store: store, check: .database)
                     EchoSocketPanel(tester: store.socketTest)
+                    CheckPanel(store: store, check: .iceServers)
                 } else {
                     RoomsPlaceholder()
                 }
@@ -65,7 +66,7 @@ struct CheckPanel {
                     h2(.class("text-base font-semibold text-zinc-900 dark:text-white")) { check.title }
                     p(.class("text-sm text-zinc-500 dark:text-zinc-400")) {
                         "Sends "
-                        code(.class("rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 dark:bg-white/5 dark:text-zinc-300")) { check.requestLine }
+                        code(.class("break-all rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-700 dark:bg-white/5 dark:text-zinc-300")) { store.requestLine(for: check) }
                         " and shows the response."
                     }
                 }

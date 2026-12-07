@@ -1,3 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import Reactivity
 
 /// State of the shared-room module. For now it only runs backend diagnostics (dev mode only).
@@ -9,19 +14,22 @@ final class RoomStore: @unchecked Sendable {
     enum DiagnosticCheck: CaseIterable, Hashable, Sendable {
         case ping
         case database
+        case iceServers
 
         var title: String {
             switch self {
             case .ping: return "Backend connectivity"
             case .database: return "Database connection"
+            case .iceServers: return "ICE servers (STUN / TURN)"
             }
         }
 
         /// Shown in the panel, e.g. "GET /api/room/ping"
-        var requestLine: String {
+        func requestLine(sessionID: String) -> String {
             switch self {
             case .ping: return "GET \(RoomAPI.basePath)/ping"
             case .database: return "GET \(RoomAPI.basePath)/db/db-check"
+            case .iceServers: return "GET \(RoomAPI.iceServersPath(sessionID: sessionID))"
             }
         }
 
@@ -29,6 +37,7 @@ final class RoomStore: @unchecked Sendable {
             switch self {
             case .ping: return "Ping"
             case .database: return "Check"
+            case .iceServers: return "Fetch"
             }
         }
     }
@@ -56,6 +65,10 @@ final class RoomStore: @unchecked Sendable {
     /// hash, so the flag stays on while navigating.
     let isDevMode = Browser.hasQueryParameter("dev")
 
+    /// Identifies this page session to the backend (e.g. the `uuid` of `/api/room/ice-servers`).
+    /// Generated once per page load and kept only in memory: a reload starts a new session.
+    let sessionID = UUID().uuidString.lowercased()
+
     /// WebSocket echo test (dev mode)
     let socketTest = EchoSocketTester()
 
@@ -68,6 +81,10 @@ final class RoomStore: @unchecked Sendable {
 
     func state(of check: DiagnosticCheck) -> CheckState {
         checkStates[check] ?? .idle
+    }
+
+    func requestLine(for check: DiagnosticCheck) -> String {
+        check.requestLine(sessionID: sessionID)
     }
 
     func isRunning(_ check: DiagnosticCheck) -> Bool {
@@ -107,6 +124,7 @@ final class RoomStore: @unchecked Sendable {
         switch check {
         case .ping: return try await api.ping()
         case .database: return try await api.checkDatabase()
+        case .iceServers: return try await api.iceServers(sessionID: sessionID)
         }
     }
 }
