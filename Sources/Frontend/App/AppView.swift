@@ -10,10 +10,11 @@ struct AppView {
     var theme: ThemeStore
     var radio: RadioStore
     var rooms: RoomStore
+    var account: AccountStore
 
     var body: some View {
         div(.class("flex min-h-screen flex-col bg-white text-zinc-900 dark:bg-ink-900 dark:text-zinc-100")) {
-            AppHeader(router: router, theme: theme)
+            AppHeader(router: router, theme: theme, account: account)
 
             main(.class("flex-1")) {
                 switch router.current {
@@ -34,6 +35,10 @@ struct AppView {
             }
 
             NowPlayingBar(store: radio)
+
+            if let mode = account.dialogMode {
+                AuthDialog(account: account, mode: mode)
+            }
         }
         .task {
             // App-wide long-running observers: tied to the root view's lifetime,
@@ -42,6 +47,8 @@ struct AppView {
                 group.addTask { [router] in await router.observeHashChanges() }
                 group.addTask { [theme] in await theme.observeSystemScheme() }
                 group.addTask { [player = radio.player] in await player.observeEvents() }
+                group.addTask { [account] in await account.restoreSession() }
+                group.addTask { [account] in await account.observeDismissals() }
             }
         }
     }
@@ -62,4 +69,5 @@ final class AppServices: @unchecked Sendable {
     let theme = ThemeStore()
     let radio = RadioStore()
     let rooms = RoomStore()
+    let account = AccountStore()
 }

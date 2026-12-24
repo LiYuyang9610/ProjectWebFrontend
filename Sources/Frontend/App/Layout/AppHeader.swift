@@ -1,10 +1,11 @@
 import ElementaryUI
 
-/// Top bar: brand + module tabs + theme toggle.
+/// Top bar: brand + module tabs + theme toggle + account (log in / avatar menu).
 @View
 struct AppHeader {
     var router: Router
     var theme: ThemeStore
+    var account: AccountStore
 
     var body: some View {
         header(.class("sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-ink-900/80")) {
@@ -21,6 +22,7 @@ struct AppHeader {
                 }
 
                 ThemeToggle(theme: theme)
+                AccountControl(account: account)
             }
         }
     }

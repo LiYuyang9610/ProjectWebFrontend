@@ -68,22 +68,47 @@ struct HTTPClient: Sendable {
     /// GET and return the response whatever its status code (e.g. for diagnostics).
     /// Throws only when no response arrives: network / CORS errors, timeout, cancellation.
     func getResponse(_ url: String) async throws -> HTTPResponse {
+        try await send(method: "GET", url: url, jsonBody: nil)
+    }
+
+    /// POST `body` encoded as JSON and return the response whatever its status code.
+    func postResponse<Body: Encodable>(_ url: String, json body: Body) async throws -> HTTPResponse {
+        guard let data = try? JSONEncoder().encode(body) else {
+            throw HTTPError.network("could not encode the request body")
+        }
+        return try await send(method: "POST", url: url, jsonBody: String(decoding: data, as: UTF8.self))
+    }
+
+    /// POST without a body and return the response whatever its status code.
+    func postResponse(_ url: String) async throws -> HTTPResponse {
+        try await send(method: "POST", url: url, jsonBody: nil)
+    }
+
+    /// Same-origin requests send and store cookies by default (`credentials: "same-origin"`),
+    /// so HttpOnly session cookies set by the backend work without any extra option.
+    private func send(method: String, url: String, jsonBody: String?) async throws -> HTTPResponse {
         do {
             return try await withTimeout(timeout) {
-                try await Self.fetch(url)
+                try await Self.fetch(method: method, url: url, jsonBody: jsonBody)
             }
         } catch is TimeoutError {
             throw HTTPError.timeout
         }
     }
 
-    private static func fetch(_ url: String) async throws -> HTTPResponse {
+    private static func fetch(method: String, url: String, jsonBody: String?) async throws -> HTTPResponse {
         guard let controller = JSObject.global.AbortController.function?.new(),
             let options = JSObject.global.Object.function?.new()
         else {
             throw HTTPError.network("fetch is not supported by this browser")
         }
+        options["method"] = .string(method)
         options["signal"] = controller["signal"]
+        if let jsonBody, let headers = JSObject.global.Object.function?.new() {
+            headers["Content-Type"] = .string("application/json; charset=UTF-8")
+            options["headers"] = .object(headers)
+            options["body"] = .string(jsonBody)
+        }
         let abortController = UncheckedSendable(controller)
 
         return try await withTaskCancellationHandler {
