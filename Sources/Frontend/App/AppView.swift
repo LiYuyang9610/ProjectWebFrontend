@@ -21,7 +21,7 @@ struct AppView {
                 case .radio:
                     RadioPage(store: radio)
                 case .rooms:
-                    RoomsPage(store: rooms)
+                    RoomsPage(store: rooms, account: account)
                 case .notFound:
                     NotFoundPage()
                 }
@@ -67,7 +67,15 @@ struct NotFoundPage {
 final class AppServices: @unchecked Sendable {
     let router = Router()
     let theme = ThemeStore()
-    let radio = RadioStore()
-    let rooms = RoomStore()
+    let radio: RadioStore
+    let rooms: RoomStore
     let account = AccountStore()
+
+    init() {
+        let radio = RadioStore()
+        self.radio = radio
+        rooms = RoomStore(radio: radio)
+        // Signing out leaves any room and drops the account's sharing data
+        account.onSignedOut = { [rooms] in rooms.signedOut() }
+    }
 }

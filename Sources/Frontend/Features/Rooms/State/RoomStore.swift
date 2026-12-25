@@ -1,130 +1,224 @@
-#if canImport(FoundationEssentials)
-import FoundationEssentials
-#else
-import Foundation
-#endif
 import Reactivity
 
-/// State of the shared-room module. For now it only runs backend diagnostics (dev mode only).
+/// State of the shared-room module: invite codes and permissions, the live room list,
+/// and the room the user is in (`session`).
+///
+/// Every request needs a signed-in user (the backend reads the session cookie), so the page only
+/// drives this store while signed in, and `signedOut()` resets it.
 ///
 /// `@unchecked Sendable`: wasm in the browser is single-threaded and every task runs on JavaScriptEventLoop.
 @Reactive
 final class RoomStore: @unchecked Sendable {
-    /// Backend endpoints that can be tested from the page.
-    enum DiagnosticCheck: CaseIterable, Hashable, Sendable {
-        case ping
-        case database
-        case iceServers
-
-        var title: String {
-            switch self {
-            case .ping: return "Backend connectivity"
-            case .database: return "Database connection"
-            case .iceServers: return "ICE servers (STUN / TURN)"
-            }
-        }
-
-        /// Shown in the panel, e.g. "GET /api/room/ping"
-        func requestLine(sessionID: String) -> String {
-            switch self {
-            case .ping: return "GET \(RoomAPI.basePath)/ping"
-            case .database: return "GET \(RoomAPI.basePath)/db/db-check"
-            case .iceServers: return "GET \(RoomAPI.iceServersPath(sessionID: sessionID))"
-            }
-        }
-
-        var buttonLabel: String {
-            switch self {
-            case .ping: return "Ping"
-            case .database: return "Check"
-            case .iceServers: return "Fetch"
-            }
-        }
-    }
-
-    /// A check that got a response (any status code).
-    struct CheckResult: Equatable, Sendable {
-        let status: Int
-        let statusText: String
-        /// Pretty-printed when the body is JSON, otherwise the raw text
-        let body: String
-        let isSuccess: Bool
-        let durationMs: Int
-    }
-
-    enum CheckState: Equatable, Sendable {
-        case idle
+    enum InviteState: Equatable, Sendable {
         case loading
-        case responded(CheckResult)
-        /// No response at all (network error, timeout…)
-        case failed(message: String, durationMs: Int)
+        case loaded(InviteStatus)
+        case failed(String)
     }
 
-    /// Dev mode: the page URL has `?dev` in its query (before the hash), e.g. `https://host/?dev#/rooms`.
-    /// Read once at startup; changing the query reloads the page anyway. Tab links only change the
-    /// hash, so the flag stays on while navigating.
-    let isDevMode = Browser.hasQueryParameter("dev")
-
-    /// Identifies this page session to the backend (e.g. the `uuid` of `/api/room/ice-servers`).
-    /// Generated once per page load and kept only in memory: a reload starts a new session.
-    let sessionID = UUID().uuidString.lowercased()
-
-    /// WebSocket echo test (dev mode)
-    let socketTest = EchoSocketTester()
-
-    /// Checks never run yet are absent (idle).
-    private(set) var checkStates: [DiagnosticCheck: CheckState] = [:]
-
-    private let api = RoomAPI()
-    /// One task per check: re-running a check cancels its request still in flight, others are unaffected
-    private let checkTasks = Dictionary(uniqueKeysWithValues: DiagnosticCheck.allCases.map { ($0, LatestTask()) })
-
-    func state(of check: DiagnosticCheck) -> CheckState {
-        checkStates[check] ?? .idle
+    struct RedeemFeedback: Equatable, Sendable {
+        let isSuccess: Bool
+        let message: String
     }
 
-    func requestLine(for check: DiagnosticCheck) -> String {
-        check.requestLine(sessionID: sessionID)
+    // MARK: - Invites
+
+    private(set) var invites: InviteState = .loading
+    /// Bound to the invite code field
+    var inviteCode = ""
+    private(set) var isRedeeming = false
+    private(set) var redeemFeedback: RedeemFeedback?
+
+    // MARK: - Rooms
+
+    private(set) var rooms: [RoomSummary] = []
+    private(set) var isLoadingRooms = false
+    private(set) var hasLoadedRooms = false
+    private(set) var roomsError: String?
+
+    // MARK: - Current room
+
+    /// The room the user is hosting or listening to; survives tab switches.
+    private(set) var session: RoomSession?
+    /// Why the last room ended (host left, connection lost…); cleared when another one starts.
+    private(set) var sessionNotice: String?
+
+    /// The radio player, whose audio the host shares
+    private let radio: RadioStore
+    private let api = SharingAPI()
+    private let invitesTask = LatestTask()
+    private let redeemTask = LatestTask()
+    private let roomsTask = LatestTask()
+
+    init(radio: RadioStore) {
+        self.radio = radio
     }
 
-    func isRunning(_ check: DiagnosticCheck) -> Bool {
-        state(of: check) == .loading
+    var permissions: SharingPermissions {
+        if case .loaded(let status) = invites { return status.permissions }
+        return .none
     }
 
-    func run(_ check: DiagnosticCheck) {
-        checkStates[check] = .loading
-        checkTasks[check]?.run { await self.perform(check) }
+    // MARK: - Page
+
+    /// Loads permissions and rooms each time the signed-in rooms page appears
+    /// (inside the view's `.task`, cancelled when the page disappears).
+    func pageAppeared() async {
+        async let invitesLoaded: Void = loadInvites()
+        async let roomsLoaded: Void = loadRooms()
+        _ = await (invitesLoaded, roomsLoaded)
     }
 
-    private func perform(_ check: DiagnosticCheck) async {
-        let start = Browser.now()
-        func elapsed() -> Int { Int((Browser.now() - start).rounded()) }
+    /// The user signed out: leave any room and forget everything tied to the account.
+    func signedOut() {
+        session?.leave()
+        invitesTask.cancel()
+        redeemTask.cancel()
+        roomsTask.cancel()
+        invites = .loading
+        inviteCode = ""
+        isRedeeming = false
+        redeemFeedback = nil
+        rooms = []
+        isLoadingRooms = false
+        hasLoadedRooms = false
+        roomsError = nil
+        sessionNotice = nil
+    }
 
+    // MARK: - Invites
+
+    func retryInvites() {
+        invitesTask.run { await self.loadInvites() }
+    }
+
+    private func loadInvites() async {
+        if case .loaded = invites {
+            // Keep showing the known permissions while refreshing
+        } else {
+            invites = .loading
+        }
         do {
-            let response = try await request(for: check)
-            checkStates[check] = .responded(
-                CheckResult(
-                    status: response.status,
-                    statusText: response.statusText,
-                    body: Browser.prettyJSON(response.body) ?? response.body,
-                    isSuccess: response.isSuccess,
-                    durationMs: elapsed()
-                )
+            invites = .loaded(try await api.inviteStatus())
+        } catch is CancellationError {
+            return
+        } catch {
+            if case .loaded = invites { return }  // Keep the last known state
+            invites = .failed(SharingError.message(for: error))
+        }
+    }
+
+    func redeem() {
+        let code = inviteCode.trimmed
+        guard !isRedeeming else { return }
+        guard !code.isEmpty else {
+            redeemFeedback = RedeemFeedback(isSuccess: false, message: SharingError.emptyCode.message)
+            return
+        }
+        isRedeeming = true
+        redeemFeedback = nil
+        redeemTask.run { await self.performRedeem(code: code) }
+    }
+
+    private func performRedeem(code: String) async {
+        do {
+            let result = try await api.redeem(code: code)
+            var codes: [InviteCode] = []
+            if case .loaded(let status) = invites {
+                codes = status.activeCodes.filter { $0.code != result.redeemedCode.code }
+            }
+            codes.append(result.redeemedCode)
+            invites = .loaded(InviteStatus(permissions: result.permissions, activeCodes: codes))
+            inviteCode = ""
+            redeemFeedback = RedeemFeedback(
+                isSuccess: true,
+                message: "Code \(result.redeemedCode.code) redeemed. It is valid until \(Browser.localDateTime(result.redeemedCode.expiresAt))."
             )
         } catch is CancellationError {
-            // Superseded by a newer run of the same check, which owns its state
-        } catch let error as HTTPError {
-            checkStates[check] = .failed(message: error.message, durationMs: elapsed())
+            return
         } catch {
-            checkStates[check] = .failed(message: "Request failed", durationMs: elapsed())
+            redeemFeedback = RedeemFeedback(isSuccess: false, message: SharingError.message(for: error))
+        }
+        isRedeeming = false
+    }
+
+    // MARK: - Rooms
+
+    func refreshRooms() {
+        roomsTask.run { await self.loadRooms() }
+    }
+
+    private func loadRooms() async {
+        isLoadingRooms = true
+        roomsError = nil
+        do {
+            rooms = try await api.rooms()
+            hasLoadedRooms = true
+            isLoadingRooms = false
+        } catch is CancellationError {
+            isLoadingRooms = false
+        } catch {
+            roomsError = SharingError.message(for: error)
+            isLoadingRooms = false
         }
     }
 
-    private func request(for check: DiagnosticCheck) async throws -> HTTPResponse {
-        switch check {
-        case .ping: return try await api.ping()
-        case .database: return try await api.checkDatabase()
-        case .iceServers: return try await api.iceServers(sessionID: sessionID)
+    // MARK: - Hosting
+
+    /// Whether the radio currently plays audio that a room can share.
+    var canShareAudio: Bool {
+        radio.player.canShareAudio
+    }
+
+    /// Why the user cannot open a room right now; nil when they can.
+    /// Only meaningful with `supportSharing` (the button is hidden otherwise).
+    var openRoomBlocker: String? {
+        if session != nil {
+            return "Leave your current room first."
         }
+        if !canShareAudio {
+            return "Play a station on the Radio tab first. Only stations that show the live spectrum can be shared."
+        }
+        return nil
+    }
+
+    func openRoom() {
+        guard permissions.supportSharing, openRoomBlocker == nil,
+            let audio = radio.player.shareableAudioStream()
+        else { return }
+        start(.host(sharing: audio))
+    }
+
+    // MARK: - Listening
+
+    func join(_ room: RoomSummary) {
+        guard session == nil else { return }
+        // The shared audio replaces the local radio
+        radio.stop()
+        start(.listener(joining: room))
+    }
+
+    /// Leave as a listener, or dismiss the room as its host.
+    func leave() {
+        session?.leave()
+    }
+
+    private func start(_ session: RoomSession) {
+        sessionNotice = nil
+        // Refresh the list once the room exists, and again once it is gone
+        session.onActive = { [weak self] in
+            self?.refreshRooms()
+        }
+        session.onEnded = { [weak self, weak session] reason in
+            guard let self, let session, self.session === session else { return }
+            self.session = nil
+            self.sessionNotice = reason
+            self.refreshRooms()
+        }
+        self.session = session
+        session.start()
+    }
+
+    func dismissSessionNotice() {
+        sessionNotice = nil
     }
 }

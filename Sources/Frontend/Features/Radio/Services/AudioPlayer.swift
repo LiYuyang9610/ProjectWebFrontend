@@ -1,3 +1,4 @@
+import JavaScriptKit
 import Reactivity
 
 /// Observable player state.
@@ -47,6 +48,17 @@ final class AudioPlayer: @unchecked Sendable {
     var errorMessage: String? {
         if case .failed(let message) = status { return message }
         return nil
+    }
+
+    /// Whether the current audio can be shared to a room: only audio routed through the analyser
+    /// (CORS stations, with the spectrum) can be captured.
+    var canShareAudio: Bool {
+        hasSpectrum && status == .playing
+    }
+
+    /// The analysed audio as a `MediaStream` for WebRTC; nil before the first CORS station played.
+    func shareableAudioStream() -> JSObject? {
+        spectrum.captureStream()
     }
 
     private var activeElement: AudioElement {

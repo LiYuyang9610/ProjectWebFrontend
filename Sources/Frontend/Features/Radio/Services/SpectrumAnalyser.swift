@@ -27,6 +27,8 @@ final class SpectrumAnalyser: @unchecked Sendable {
     private static let highestFrequency = 16_000.0
 
     private var graph: Graph?
+    /// Taps the analyser output into a `MediaStream` for room sharing; created on first use.
+    private var captureDestination: JSObject?
     /// Building the graph failed once; never retried, playback then always uses the plain element.
     private var didFail = false
     private var volume = 0.8
@@ -83,6 +85,22 @@ final class SpectrumAnalyser: @unchecked Sendable {
             didFail = true
             return false
         }
+    }
+
+    /// The analysed audio as a `MediaStream` (one audio track), for sending over WebRTC.
+    /// Tapped before the volume gain, so the local volume does not change what listeners hear.
+    /// The stream lives as long as the graph: it follows station switches, and is silent while the
+    /// plain element (non-CORS stations) plays. Nil when the graph is not built.
+    func captureStream() -> JSObject? {
+        if let captureDestination {
+            return captureDestination["stream"].object
+        }
+        guard let graph,
+            let destination = try? graph.context.throwing.createMediaStreamDestination!().object
+        else { return nil }
+        guard (try? graph.analyser.throwing.connect!(destination)) != nil else { return nil }
+        captureDestination = destination
+        return destination["stream"].object
     }
 
     /// Volume in 0...100, applied after the analyser so the bars do not depend on it.

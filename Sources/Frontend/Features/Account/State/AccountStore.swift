@@ -45,6 +45,9 @@ final class AccountStore: @unchecked Sendable {
     private(set) var isLoggingOut = false
     private(set) var menuError: String?
 
+    /// Called after a successful log-out, so other modules can drop per-account state.
+    @ReactiveIgnored var onSignedOut: (() -> Void)? = nil
+
     private let api = AccountAPI()
     private let submitTask = LatestTask()
     private let logoutTask = LatestTask()
@@ -216,6 +219,7 @@ final class AccountStore: @unchecked Sendable {
                 try await self.api.logout()
                 self.session = .signedOut
                 self.isMenuOpen = false
+                self.onSignedOut?()
             } catch is CancellationError {
                 // Not reachable today: nothing cancels the logout task
             } catch {
