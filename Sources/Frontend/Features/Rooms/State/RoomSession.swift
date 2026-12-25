@@ -72,7 +72,8 @@ final class RoomSession: @unchecked Sendable {
             audio["autoplay"] = .boolean(true)
             // Rejects (no source yet); called only to unlock the element, so the rejection is ignored
             if let object = audio.play!().object, let promise = JSPromise(object) {
-                Task { _ = try? await promise.value() }
+                let pending = UncheckedSendable(promise)
+                Task { _ = try? await pending.value.value() }
             }
             session.remoteAudio = audio
         }
@@ -225,9 +226,9 @@ final class RoomSession: @unchecked Sendable {
     private func activate(roomId: String) {
         guard phase == .connecting else { return }
         phase = .active(roomId: roomId)
-        let onActive = onActive
+        let callback = self.onActive
         self.onActive = nil
-        onActive?()
+        callback?()
     }
 
     // MARK: - WebRTC
@@ -305,11 +306,14 @@ final class RoomSession: @unchecked Sendable {
 
     private func play(_ audio: JSObject) {
         guard let object = audio.play!().object, let promise = JSPromise(object) else { return }
+        // JS objects are not Sendable; everything runs on the single JS thread anyway
+        let pending = UncheckedSendable(promise)
         Task {
             do {
-                _ = try await promise.value()
+                _ = try await pending.value.value()
             } catch {
-                if error.errorName == "NotAllowedError", self.phase != .ended {
+                // Typed throws are not inferred inside a `Task` closure, so `error` is `any Error` here
+                if (error as? JSException)?.errorName == "NotAllowedError", self.phase != .ended {
                     self.needsTapToPlay = true
                 }
             }
@@ -335,9 +339,9 @@ final class RoomSession: @unchecked Sendable {
         socket = nil
         task.cancel()
         onActive = nil
-        let onEnded = onEnded
+        let callback = self.onEnded
         self.onEnded = nil
-        onEnded?(reason)
+        callback?(reason)
     }
 
     private static func closeMessage(code: Int, reason: String, wasConnected: Bool) -> String {
