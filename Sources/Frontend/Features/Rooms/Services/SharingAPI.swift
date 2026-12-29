@@ -25,7 +25,7 @@ enum SharingError: Error, Equatable {
         switch self {
         case .emptyCode: return "Please enter an invite code."
         case .notSignedIn: return "Your session has expired. Please log in again."
-        case .codeNotFound: return "This invite code does not exist."
+        case .codeNotFound: return "This invite code does not exist (HTTP 404)."
         case .codeAlreadyRedeemed: return "This invite code has already been redeemed."
         case .codeExpired: return "This invite code has expired."
         case .server(let status): return "Server error (HTTP \(status)). Please try again later."
@@ -70,7 +70,7 @@ struct SharingAPI: Sendable {
     /// Redeems an invite code (the backend trims it and ignores case).
     func redeem(code: String) async throws -> RedeemResult {
         let response = try await http.postResponse(Self.basePath + "/invites/redeem", json: RedeemRequest(code: code))
-        return try Self.decode(RedeemResult.self, from: response)
+        return try Self.decode(RedeemResult.self, from: response, isRedeem: true)
     }
 
     /// Rooms currently live; empty when there are none.
@@ -86,22 +86,25 @@ struct SharingAPI: Sendable {
         return response.body
     }
 
-    private static func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
-        try check(response)
+    private static func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse, isRedeem: Bool = false) throws -> T {
+        try check(response, isRedeem: isRedeem)
         guard let value = try? JSONDecoder().decode(T.self, from: Data(response.body.utf8)) else {
             throw SharingError.invalidResponse
         }
         return value
     }
 
-    private static func check(_ response: HTTPResponse) throws {
-        switch response.status {
-        case 200..<300: return
-        case 400: throw SharingError.emptyCode
-        case 401: throw SharingError.notSignedIn
-        case 404: throw SharingError.codeNotFound
-        case 409: throw SharingError.codeAlreadyRedeemed
-        case 410: throw SharingError.codeExpired
+    /// - Parameter isRedeem: 400 / 404 / 409 / 410 describe the invite code only for the redeem
+    ///   endpoint; elsewhere (e.g. a 404 because the gateway does not route the path) they are plain
+    ///   server errors with their status code.
+    private static func check(_ response: HTTPResponse, isRedeem: Bool = false) throws {
+        switch (response.status, isRedeem) {
+        case (200..<300, _): return
+        case (401, _): throw SharingError.notSignedIn
+        case (400, true): throw SharingError.emptyCode
+        case (404, true): throw SharingError.codeNotFound
+        case (409, true): throw SharingError.codeAlreadyRedeemed
+        case (410, true): throw SharingError.codeExpired
         default: throw SharingError.server(response.status)
         }
     }
